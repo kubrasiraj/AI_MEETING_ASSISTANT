@@ -63,3 +63,5 @@ sentence-transformers
 
 langchain-huggingface
 langchain-groq
+
+yt_dlp
