@@ -60,3 +60,6 @@ faiss-cpu
 sentence-transformers
 # Purpose: Converts text into numerical vectors (embeddings).
 # Used for semantic search and similarity matching.
+
+langchain-huggingface
+langchain-groq

@@ -1,6 +1,6 @@
 from langchain_core.documents import Document
 
-from model.llm import createllm
+
 from rag.splitter import split_documents
 from rag.embeddings import create_embeddings
 from rag.vectors import create_vectorstore
