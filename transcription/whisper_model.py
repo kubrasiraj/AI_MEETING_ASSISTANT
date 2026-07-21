@@ -1,17 +1,19 @@
+
+
+
 import whisper
 import os
 import tempfile
 from pydub import AudioSegment
 
+_model_cache = None  # cached model, loaded only once
 
 def load_whisper_model():
-    """
-    Load Whisper speech recognition model.
-    """
+    global _model_cache
+    if _model_cache is None:
+        _model_cache = whisper.load_model("base")
+    return _model_cache
 
-    model = whisper.load_model("base")
-
-    return model
 
 
 
@@ -52,10 +54,7 @@ def convert_to_wav(audio_path):
 def transcribe_audio(audio_path):
 
 
-    print("Checking file...")
-    """
-    Convert audio into text using Whisper.
-    """
+    
 
     try:
 
@@ -65,19 +64,18 @@ def transcribe_audio(audio_path):
             )
 
 
-        print("Converting audio...")
+      
 
 
         wav_path = convert_to_wav(audio_path)
 
 
-        print("Loading Whisper model...")
 
 
         model = load_whisper_model()
 
 
-        print("Transcribing audio...")
+       
 
 
         result = model.transcribe(
@@ -88,7 +86,7 @@ def transcribe_audio(audio_path):
         transcript = result["text"]
 
 
-        print("Transcription completed!")
+        
 
 
         return transcript

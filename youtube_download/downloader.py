@@ -1,7 +1,6 @@
 # youtube_download/downloader.py - Fixed version
 import os
 import yt_dlp
-import re
 
 def download_audio(video_url, output_dir="downloads"):
     """
@@ -34,23 +33,33 @@ def download_audio(video_url, output_dir="downloads"):
     try:
         with yt_dlp.YoutubeDL(ydl_opts) as ydl:
             info = ydl.extract_info(video_url, download=True)
-            title = re.sub(r'[\\/*?:"<>|]', "", info["title"])
-            
-            # The file might have .mp3 extension after post-processing
-            audio_path = os.path.join(full_output_dir, f"{title}.mp3")
-            
-            # Check if file exists, if not try with different extensions
+
+            # Ask yt-dlp itself for the actual final file path instead of
+            # guessing it — yt-dlp's own filename sanitization (especially
+            # on Windows) does not match a hand-rolled regex, so
+            # reconstructing the name manually can point to a file that
+            # was never created.
+            audio_path = None
+            requested_downloads = info.get("requested_downloads")
+            if requested_downloads:
+                audio_path = requested_downloads[0].get("filepath")
+
+            if not audio_path or not os.path.exists(audio_path):
+                # Fallback: derive it from yt-dlp's own prepared filename,
+                # swapping the extension for the postprocessor's output
+                # format (mp3).
+                base_path = ydl.prepare_filename(info)
+                base, _ = os.path.splitext(base_path)
+                audio_path = f"{base}.mp3"
+
             if not os.path.exists(audio_path):
-                # Try with .webm or other extensions
-                for ext in ['.mp3', '.m4a', '.webm']:
-                    test_path = os.path.join(full_output_dir, f"{title}{ext}")
-                    if os.path.exists(test_path):
-                        audio_path = test_path
-                        break
-            
+                raise FileNotFoundError(
+                    f"Downloaded audio file not found at expected path: {audio_path}"
+                )
+
             print(f"Downloaded audio path: {audio_path}")
             print(f"File exists: {os.path.exists(audio_path)}")
-            
+
             return audio_path
 
     except Exception as e:
