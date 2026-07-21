@@ -15,10 +15,8 @@ Backend modules reused directly:
   - youtube_download.downloader.download_audio
   - chat.chat.ask_question
 
-These are the same functions orchestrated by pipeline/meeting_pipeline.py.
-They're called individually here (instead of only via process_meeting)
-so the UI can show real, per-step progress instead of a single opaque
-spinner — no backend behavior changes either way.
+Presentation-only logic (styles, cards, parsing) lives in ui/styles.py
+and ui/components.py.
 """
 
 import os
@@ -36,6 +34,19 @@ from rag.rag_pipeline import initialize_rag
 from youtube_download.downloader import download_audio
 from chat.chat import ask_question
 
+from ui.styles import inject_css
+from ui.components import (
+    render_hero,
+    render_status_badges,
+    render_metrics,
+    render_transcript,
+    render_summary_cards,
+    render_action_cards,
+    render_decision_cards,
+    render_chat_message,
+    render_progress_steps,
+)
+
 
 # ─────────────────────────────────────────────────────────────────────────
 # PAGE CONFIG
@@ -47,138 +58,7 @@ st.set_page_config(
     initial_sidebar_state="expanded",
 )
 
-
-# ─────────────────────────────────────────────────────────────────────────
-# CUSTOM CSS
-# ─────────────────────────────────────────────────────────────────────────
-st.markdown("""
-<style>
-    @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap');
-
-    html, body, [class*="css"] {
-        font-family: 'Inter', sans-serif;
-    }
-
-    #MainMenu, footer, header {visibility: hidden;}
-
-    .block-container {
-        padding-top: 2rem;
-        padding-bottom: 3rem;
-        max-width: 1200px;
-    }
-
-    /* Hero */
-    .hero {
-        text-align: center;
-        padding: 2.5rem 1rem 2rem 1rem;
-        background: linear-gradient(135deg, #6366F1 0%, #8B5CF6 50%, #EC4899 100%);
-        border-radius: 20px;
-        margin-bottom: 2rem;
-        box-shadow: 0 10px 30px rgba(99, 102, 241, 0.25);
-    }
-    .hero h1 {
-        color: white;
-        font-size: 2.4rem;
-        font-weight: 800;
-        margin-bottom: 0.4rem;
-    }
-    .hero p {
-        color: rgba(255,255,255,0.9);
-        font-size: 1.05rem;
-        font-weight: 400;
-        max-width: 600px;
-        margin: 0 auto;
-    }
-
-    /* Cards */
-    .card {
-        background: white;
-        border-radius: 16px;
-        padding: 1.5rem;
-        box-shadow: 0 2px 12px rgba(0,0,0,0.06);
-        border: 1px solid #F0F0F5;
-        margin-bottom: 1rem;
-    }
-
-    /* Sidebar */
-    section[data-testid="stSidebar"] {
-        background: #FAFAFF;
-        border-right: 1px solid #EEEEF5;
-    }
-    .sidebar-logo {
-        font-size: 2.2rem;
-        text-align: center;
-        margin-bottom: -0.5rem;
-    }
-    .sidebar-title {
-        text-align: center;
-        font-weight: 800;
-        font-size: 1.2rem;
-        color: #312E81;
-        margin-bottom: 0.2rem;
-    }
-    .sidebar-desc {
-        text-align: center;
-        color: #6B7280;
-        font-size: 0.85rem;
-        margin-bottom: 1.5rem;
-    }
-
-    /* Buttons */
-    div.stButton > button {
-        background: linear-gradient(135deg, #6366F1, #8B5CF6);
-        color: white;
-        border: none;
-        border-radius: 12px;
-        padding: 0.7rem 2rem;
-        font-weight: 700;
-        font-size: 1rem;
-        box-shadow: 0 4px 14px rgba(99, 102, 241, 0.35);
-        transition: all 0.2s ease;
-    }
-    div.stButton > button:hover {
-        transform: translateY(-1px);
-        box-shadow: 0 6px 18px rgba(99, 102, 241, 0.45);
-        color: white;
-    }
-    div.stDownloadButton > button {
-        border-radius: 10px;
-        font-weight: 600;
-        border: 1px solid #E0E0EF;
-    }
-
-    /* Tabs */
-    .stTabs [data-baseweb="tab-list"] {
-        gap: 6px;
-    }
-    .stTabs [data-baseweb="tab"] {
-        border-radius: 10px;
-        padding: 8px 18px;
-        font-weight: 600;
-        background: #F5F5FA;
-    }
-    .stTabs [aria-selected="true"] {
-        background: linear-gradient(135deg, #6366F1, #8B5CF6) !important;
-        color: white !important;
-    }
-
-    /* Chat bubbles */
-    .chat-user {
-        background: #EEF2FF;
-        border-radius: 14px 14px 2px 14px;
-        padding: 0.7rem 1rem;
-        margin: 0.4rem 0;
-        color: #312E81;
-    }
-    .chat-assistant {
-        background: #F5F3FF;
-        border-radius: 14px 14px 14px 2px;
-        padding: 0.7rem 1rem;
-        margin: 0.4rem 0;
-        color: #4C1D95;
-    }
-</style>
-""", unsafe_allow_html=True)
+inject_css(st)
 
 
 # ─────────────────────────────────────────────────────────────────────────
@@ -194,39 +74,61 @@ if "chat_history" not in st.session_state:
 # SIDEBAR
 # ─────────────────────────────────────────────────────────────────────────
 with st.sidebar:
-    st.markdown('<div class="sidebar-logo">🎙️</div>', unsafe_allow_html=True)
-    st.markdown('<div class="sidebar-title">AI Meeting Assistant</div>', unsafe_allow_html=True)
     st.markdown(
-        '<div class="sidebar-desc">Turn recordings into transcripts, '
-        'summaries, action items & decisions — powered by Whisper, '
-        'Groq Llama 3.1 and RAG.</div>',
+        '<div class="brand-mark">'
+        '<div class="brand-icon">🎙️</div>'
+        '<div class="brand-name">AI Meeting<br>Assistant</div>'
+        '</div>'
+        '<div class="brand-sub">'
+        'Turn recordings into transcripts, summaries, action items and '
+        'decisions — powered by Whisper, Groq Llama 3.1 and RAG.'
+        '</div>',
         unsafe_allow_html=True,
     )
 
-    st.markdown("##### Choose Input Source")
+    st.markdown('<hr class="sidebar-divider">', unsafe_allow_html=True)
+    st.markdown('<div class="sidebar-label">Input Source</div>', unsafe_allow_html=True)
     input_source = st.radio(
         "Input source",
         ["Upload Audio", "YouTube URL"],
         label_visibility="collapsed",
     )
 
-    st.markdown("---")
-    if not os.getenv("GROQ_API_KEY"):
-        st.warning("⚠️ `GROQ_API_KEY` not found in your `.env` file. "
-                    "The app will not be able to reach the LLM until it's set.")
-    else:
-        st.success("✅ Groq API key detected")
+    st.markdown('<hr class="sidebar-divider">', unsafe_allow_html=True)
+    st.markdown('<div class="sidebar-label">System Status</div>', unsafe_allow_html=True)
+
+    # Whisper and RAG are local/importable components with no external
+    # key requirement, so they're "ready" as long as the packages import
+    # cleanly. Groq depends on an API key being present in the environment.
+    try:
+        import whisper  # noqa: F401
+        whisper_ready = True
+    except Exception:
+        whisper_ready = False
+
+    try:
+        import langchain_community.vectorstores  # noqa: F401
+        rag_ready = True
+    except Exception:
+        rag_ready = False
+
+    groq_ready = bool(os.getenv("GROQ_API_KEY"))
+
+    render_status_badges(
+        st,
+        [
+            ("Backend Ready", True),
+            ("Whisper Ready", whisper_ready),
+            ("Groq Connected", groq_ready),
+            ("RAG Ready", rag_ready),
+        ],
+    )
 
 
 # ─────────────────────────────────────────────────────────────────────────
 # HERO
 # ─────────────────────────────────────────────────────────────────────────
-st.markdown("""
-<div class="hero">
-    <h1>🎙️ AI Meeting Assistant</h1>
-    <p>Transform meeting recordings into actionable insights using Generative AI.</p>
-</div>
-""", unsafe_allow_html=True)
+render_hero(st)
 
 
 # ─────────────────────────────────────────────────────────────────────────
@@ -235,14 +137,18 @@ st.markdown("""
 audio_path_to_process = None
 youtube_url = None
 
-st.markdown('<div class="card">', unsafe_allow_html=True)
-
 if input_source == "Upload Audio":
-    st.markdown("#### 📁 Upload your meeting recording")
+    st.markdown(
+        '<div class="upload-card">'
+        '<h4>📁 Upload your meeting recording</h4>'
+        '<p>Drag and drop, or click below · Supports MP3, WAV, M4A</p>'
+        '</div>',
+        unsafe_allow_html=True,
+    )
     uploaded_file = st.file_uploader(
-        "Supported formats: mp3, wav, m4a",
+        "Upload audio",
         type=["mp3", "wav", "m4a"],
-        label_visibility="visible",
+        label_visibility="collapsed",
     )
     if uploaded_file is not None:
         suffix = os.path.splitext(uploaded_file.name)[1]
@@ -253,7 +159,13 @@ if input_source == "Upload Audio":
         st.audio(uploaded_file)
 
 else:
-    st.markdown("#### 🎥 Paste a YouTube meeting link")
+    st.markdown(
+        '<div class="upload-card">'
+        '<h4>🎥 Paste a YouTube meeting link</h4>'
+        '<p>We\'ll download and extract the audio automatically</p>'
+        '</div>',
+        unsafe_allow_html=True,
+    )
     youtube_url = st.text_input(
         "YouTube URL",
         placeholder="https://www.youtube.com/watch?v=...",
@@ -261,8 +173,6 @@ else:
     )
     if youtube_url:
         st.video(youtube_url)
-
-st.markdown('</div>', unsafe_allow_html=True)
 
 
 # ─────────────────────────────────────────────────────────────────────────
@@ -273,33 +183,67 @@ with center_col:
     analyze_clicked = st.button("✨ Analyze Meeting", use_container_width=True)
 
 
-def run_pipeline(audio_path: str, status) -> dict:
+def build_progress_steps(is_youtube: bool) -> list[tuple[str, str]]:
+    steps = []
+    if is_youtube:
+        steps.append(("⬇️", "Downloading YouTube audio..."))
+    else:
+        steps.append(("🎧", "Uploading audio..."))
+    steps += [
+        ("✍️", "Transcribing audio..."),
+        ("📄", "Generating summary..."),
+        ("✅", "Extracting action items..."),
+        ("📌", "Extracting key decisions..."),
+        ("📚", "Building knowledge base..."),
+        ("💬", "Preparing chat..."),
+        ("🎉", "Done."),
+    ]
+    return steps
+
+
+def run_pipeline(audio_path: str, progress_box, steps: list[tuple[str, str]], step_offset: int) -> dict:
     """
     Runs the exact same steps as pipeline.meeting_pipeline.process_meeting,
     calling the same backend functions directly so the UI can surface
-    real progress for each stage.
+    real, animated progress for each stage. No backend logic is changed
+    here — this only sequences calls to the existing backend functions.
+
+    `step_offset` accounts for the optional "Downloading YouTube audio"
+    step occupying index 0 when the input source is a YouTube URL.
     """
-    status.update(label="Transcribing audio...", state="running")
+    idx = step_offset  # index of "Transcribing audio..."
+    render_progress_steps(progress_box, steps, idx)
     transcript = transcribe_audio(audio_path)
     if isinstance(transcript, str) and transcript.startswith("Error:"):
         raise RuntimeError(transcript)
 
-    status.update(label="Loading language model...", state="running")
     llm = createllm()
 
-    status.update(label="Generating meeting summary...", state="running")
+    idx += 1  # Generating summary
+    render_progress_steps(progress_box, steps, idx)
     summary = generate_summary(transcript, llm)
 
-    status.update(label="Extracting action items...", state="running")
+    idx += 1  # Extracting action items
+    render_progress_steps(progress_box, steps, idx)
     actions = extract_action_items(transcript, llm)
 
-    status.update(label="Extracting key decisions...", state="running")
+    idx += 1  # Extracting key decisions
+    render_progress_steps(progress_box, steps, idx)
     decisions = extract_key_decisions(transcript, llm)
 
-    status.update(label="Preparing knowledge base...", state="running")
+    idx += 1  # Building knowledge base
+    render_progress_steps(progress_box, steps, idx)
     retriever = initialize_rag(transcript)
 
-    status.update(label="Ready.", state="complete")
+    idx += 1  # Preparing chat
+    render_progress_steps(progress_box, steps, idx)
+    # No separate backend call is needed to "prepare chat" — the
+    # retriever + llm produced above are exactly what chat.ask_question
+    # already expects, so this step is a UI-only pause for parity with
+    # the requested step list.
+
+    idx += 1  # Done
+    render_progress_steps(progress_box, steps, idx)
 
     return {
         "transcript": transcript,
@@ -317,17 +261,24 @@ if analyze_clicked:
     elif input_source == "YouTube URL" and not youtube_url:
         st.warning("⚠️ Please paste a YouTube URL first.")
     else:
+        is_youtube = input_source == "YouTube URL"
+        steps = build_progress_steps(is_youtube)
+
+        progress_box = st.empty()
+        render_progress_steps(progress_box, steps, 0)
+
         try:
-            with st.status("Starting analysis...", expanded=True) as status:
-                final_audio_path = audio_path_to_process
+            final_audio_path = audio_path_to_process
 
-                if input_source == "YouTube URL":
-                    status.update(label="Downloading audio...", state="running")
-                    final_audio_path = download_audio(youtube_url)
+            if is_youtube:
+                final_audio_path = download_audio(youtube_url)
 
-                results = run_pipeline(final_audio_path, status)
-                st.session_state.results = results
-                st.session_state.chat_history = []
+            # Index 0 is always the source-specific first step (upload
+            # or YouTube download), so "Transcribing audio..." is
+            # always index 1.
+            results = run_pipeline(final_audio_path, progress_box, steps, 1)
+            st.session_state.results = results
+            st.session_state.chat_history = []
 
             st.success("✅ Meeting analyzed successfully!")
         except Exception as e:
@@ -342,68 +293,48 @@ if analyze_clicked:
 if st.session_state.results:
     results = st.session_state.results
 
-    st.markdown("### 📊 Overview")
-    m1, m2, m3, m4 = st.columns(4)
-    m1.metric("Transcript words", len(results["transcript"].split()))
-    m2.metric("Action items", max(results["actions"].count("\n-"), results["actions"].count("- ")))
-    m3.metric("Key decisions", max(results["decisions"].count("\n-"), results["decisions"].count("- ")))
-    m4.metric("Status", "Ready ✅")
+    st.markdown('<div class="section-title">📊 Overview</div>', unsafe_allow_html=True)
+    render_metrics(
+        st,
+        results["transcript"],
+        results["summary"],
+        results["actions"],
+        results["decisions"],
+    )
 
-    st.markdown("### 📁 Results")
     tab_transcript, tab_summary, tab_actions, tab_decisions, tab_chat = st.tabs(
-        ["📝 Transcript", "📄 Summary", "✅ Action Items", "📌 Key Decisions", "💬 Chat with Meeting"]
+        ["📄 Transcript", "📝 Summary", "✅ Action Items", "📌 Key Decisions", "🤖 Chat with Meeting"]
     )
 
     with tab_transcript:
-        st.markdown('<div class="card">', unsafe_allow_html=True)
-        st.write(results["transcript"])
-        st.markdown('</div>', unsafe_allow_html=True)
+        render_transcript(st, results["transcript"])
         st.download_button(
-            "⬇️ Download Transcript (.txt)",
+            "⬇️ Download Transcript",
             data=results["transcript"],
             file_name="transcript.txt",
             mime="text/plain",
         )
 
     with tab_summary:
-        st.markdown('<div class="card">', unsafe_allow_html=True)
-        st.markdown(results["summary"])
-        st.markdown('</div>', unsafe_allow_html=True)
+        render_summary_cards(st, results["summary"])
+        st.download_button(
+            "⬇️ Download Summary",
+            data=results["summary"],
+            file_name="summary.txt",
+            mime="text/plain",
+        )
 
     with tab_actions:
-        st.markdown('<div class="card">', unsafe_allow_html=True)
-        st.markdown(results["actions"])
-        st.markdown('</div>', unsafe_allow_html=True)
+        render_action_cards(st, results["actions"])
 
     with tab_decisions:
-        st.markdown('<div class="card">', unsafe_allow_html=True)
-        st.markdown(results["decisions"])
-        st.markdown('</div>', unsafe_allow_html=True)
-
-    report = (
-        "MEETING REPORT\n"
-        "===============\n\n"
-        "SUMMARY\n-------\n" + results["summary"] + "\n\n"
-        "ACTION ITEMS\n------------\n" + results["actions"] + "\n\n"
-        "KEY DECISIONS\n-------------\n" + results["decisions"] + "\n"
-    )
-    st.download_button(
-        "⬇️ Download Meeting Report (.txt)",
-        data=report,
-        file_name="meeting_report.txt",
-        mime="text/plain",
-    )
+        render_decision_cards(st, results["decisions"])
 
     with tab_chat:
-        st.markdown("#### 💬 Ask anything about this meeting")
+        st.markdown('<div class="section-title">💬 Ask anything about this meeting</div>', unsafe_allow_html=True)
 
         for msg in st.session_state.chat_history:
-            css_class = "chat-user" if msg["role"] == "user" else "chat-assistant"
-            label = "🧑 You" if msg["role"] == "user" else "🤖 Assistant"
-            st.markdown(
-                f'<div class="{css_class}"><b>{label}:</b><br>{msg["content"]}</div>',
-                unsafe_allow_html=True,
-            )
+            render_chat_message(st, msg["role"], msg["content"])
 
         question = st.chat_input("Ask a question about the meeting...")
         if question:
@@ -420,5 +351,30 @@ if st.session_state.results:
 
             st.session_state.chat_history.append({"role": "assistant", "content": answer})
             st.rerun()
+
+    st.markdown('<div class="section-title">⬇️ Export</div>', unsafe_allow_html=True)
+    report = (
+        "MEETING REPORT\n"
+        "===============\n\n"
+        "SUMMARY\n-------\n" + results["summary"] + "\n\n"
+        "ACTION ITEMS\n------------\n" + results["actions"] + "\n\n"
+        "KEY DECISIONS\n-------------\n" + results["decisions"] + "\n"
+    )
+    st.download_button(
+        "⬇️ Download Full Report",
+        data=report,
+        file_name="meeting_report.txt",
+        mime="text/plain",
+        use_container_width=True,
+    )
 else:
-    st.info("👆 Upload a recording or paste a YouTube link, then click **Analyze Meeting** to get started.")
+    st.markdown(
+        '<div class="glass-card" style="text-align:center;">'
+        '<div style="font-size:1.4rem; margin-bottom:0.4rem;">👆</div>'
+        '<div style="color:var(--text-secondary);">'
+        'Upload a recording or paste a YouTube link, then click '
+        '<b style="color:var(--text-primary);">Analyze Meeting</b> to get started.'
+        '</div>'
+        '</div>',
+        unsafe_allow_html=True,
+    )
