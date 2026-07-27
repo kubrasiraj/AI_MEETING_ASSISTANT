@@ -17,7 +17,7 @@ def download_audio(video_url, output_dir="downloads"):
 
   
     ydl_opts = {
-        "cookiefile": "cookies.txt",
+        
         "format": "bestaudio/best",
         "outtmpl": os.path.join(full_output_dir, "%(title)s.%(ext)s"),
         "postprocessors": [
