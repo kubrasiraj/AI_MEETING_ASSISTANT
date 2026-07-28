@@ -49,6 +49,11 @@ pydub
 # Purpose: Used for audio manipulation.
 # Helps with audio conversion, splitting, and processing.
 
+# audioop backport
+audioop-lts; python_version >= "3.13"
+# Purpose: Python 3.13+ removed the stdlib "audioop" module that pydub
+# needs. This package restores it so pydub keeps working.
+
 
 # Vector database
 faiss-cpu
@@ -64,4 +69,7 @@ sentence-transformers
 langchain-huggingface
 langchain-groq
 
-yt_dlp
+yt_dlp>=2026.7.4
+# Purpose: Downloads audio from YouTube URLs.
+# Pinned to a recent version since YouTube frequently changes its
+# extraction rules; older yt_dlp builds are prone to HTTP 403 errors.
